@@ -1,0 +1,16 @@
+{
+  "team": "Tampa Bay Buccaneers",
+  "positions": {
+    "QB": [
+      { "number": 12, "name": "Tom Brady" },
+      { "number": 11, "name": "Blaine Gabbert" },
+      { "number": 2, "name": "Kyle Trask" }
+    ],
+    "LT": [
+      { "number": 72, "name": "Josh Wells" }
+    ],
+    "RT": [
+      { "number": 72, "name": "Josh Wells" }
+    ]
+  }
+}

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>FanDuel Depth Chart</title>
+
+        <!-- Bootstrap 5 -->
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+        <style>
+            body { padding: 30px; background: #f7f9fc; }
+            .nav-link { cursor: pointer; }
+            h2 { color: #0d6efd; }
+            pre {
+                background: #eef1f5;
+                padding: 15px;
+                border-radius: 6px;
+                font-size: 14px;
+            }
+            .card { margin-top: 20px; }
+            .depth-table td, .depth-table th { padding: 8px; }
+        </style>
+    </head>
+
+    <body>
+
+        <div class="container">
+
+            <h1 class="mb-4 text-primary">FanDuel Depth Chart</h1>
+
+            <!-- NAV TABS -->
+            <ul class="nav nav-tabs" id="tabs">
+                <li class="nav-item">
+                    <a class="nav-link active" onclick="showTab('addTab')">Add Player</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showTab('removeTab')">Remove Player</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showTab('backupsTab')">Get Backups</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" onclick="showTab('fullTab'); loadFull()">Full Depth Chart</a>
+                </li>
+                <li class="nav-item ms-auto">
+                    <a class="nav-link text-success fw-bold" href="/swagger-ui.html" target="_blank">Swagger UI</a>
+                </li>
+            </ul>
+
+
+            <!-- ADD PLAYER -->
+            <div id="addTab" class="tab card p-4 mt-3 active">
+                <h2>Add Player</h2>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="form-label">Position</label>
+                        <input id="addPosition" class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Player Number</label>
+                        <input type="number" id="addNumber" class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Player Name</label>
+                        <input id="addName" class="form-control">
+                    </div>
+
+                    <div class="col-md-3 mt-3">
+                        <label class="form-label">Depth (optional)</label>
+                        <input type="number" id="addDepth" class="form-control">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary mt-3" onclick="addPlayer()">Add Player</button>
+
+                <pre id="addResult" class="mt-3"></pre>
+            </div>
+
+
+            <!-- REMOVE PLAYER -->
+            <div id="removeTab" class="tab card p-4 mt-3" style="display:none">
+                <h2>Remove Player</h2>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="form-label">Position</label>
+                        <input id="removePosition" class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Player Number</label>
+                        <input type="number" id="removeNumber" class="form-control">
+                    </div>
+                </div>
+
+                <button class="btn btn-danger mt-3" onclick="removePlayer()">Remove Player</button>
+                <pre id="removeResult" class="mt-3"></pre>
+            </div>
+
+            <!-- BACKUPS -->
+            <div id="backupsTab" class="tab card p-4 mt-3" style="display:none">
+                <h2>Get Backups</h2>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="form-label">Position</label>
+                        <input id="backupPosition" class="form-control">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Player Number</label>
+                        <input type="number" id="backupNumber" class="form-control">
+                    </div>
+                </div>
+
+                <button class="btn btn-info mt-3 text-white" onclick="getBackups()">Get Backups</button>
+                <pre id="backupResult" class="mt-3"></pre>
+            </div>
+
+
+            <!-- FULL DEPTH CHART -->
+            <div id="fullTab" class="tab card p-4 mt-3" style="display:none">
+                <h2>Full Depth Chart</h2>
+
+                <button class="btn btn-success mb-3" onclick="loadFull()">Refresh Chart</button>
+
+                <table class="table table-bordered depth-table" id="fullTable">
+                    <thead>
+                    <tr>
+                        <th>Position</th>
+                        <th>Players</th>
+                    </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+        </div>
+
+
+        <!-- Bootstrap JS -->
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+        <script>
+
+            async function apiPost(url, body) {
+                return fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body)
+                });
+            }
+
+            function renderError(pre, msg) {
+                pre.style.color = "red";
+                pre.innerText = `Error: ${msg}`;
+            }
+
+            function renderSuccess(pre, msg) {
+                pre.style.color = "green";
+                pre.innerText = msg;
+            }
+
+            function showTab(tabId) {
+                document.querySelectorAll('.tab').forEach(t => t.style.display = 'none');
+                document.getElementById(tabId).style.display = 'block';
+
+                document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+                event.target.classList.add('active');
+            }
+
+
+            // ADD PLAYER
+
+            async function addPlayer() {
+                const req = {
+                    position: document.getElementById("addPosition").value.trim(),
+                    number: parseInt(document.getElementById("addNumber").value.trim()),
+                    name: document.getElementById("addName").value.trim(),
+                    depth: document.getElementById("addDepth").value ? parseInt(document.getElementById("addDepth").value) : null
+                };
+
+                const resultBox = document.getElementById("addResult");
+                const response = await apiPost("/api/depth-chart/add", req);
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    return renderError(resultBox, err.error);
+                }
+
+                const text = await response.text();
+                renderSuccess(resultBox, text);
+            }
+
+            // REMOVE PLAYER
+
+            async function removePlayer() {
+                const position = document.getElementById("removePosition").value.trim();
+                const number = parseInt(document.getElementById("removeNumber").value.trim());
+                const resultBox = document.getElementById("removeResult");
+
+                const response = await apiPost("/api/depth-chart/remove", { position, number });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    return renderError(resultBox, err.error);
+                }
+
+                const data = await response.json();
+                renderSuccess(resultBox, `Removed: #${data.number} – ${data.name}`);
+            }
+
+
+            // GET BACKUPS
+
+            async function getBackups() {
+                const position = document.getElementById("backupPosition").value.trim();
+                const number = parseInt(document.getElementById("backupNumber").value.trim());
+                const resultBox = document.getElementById("backupResult");
+
+                const response = await apiPost("/api/depth-chart/backups", { position, number });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    return renderError(resultBox, err.error);
+                }
+
+                const text = await response.text();
+
+                if (text.trim() === "<NO LIST>") {
+                    resultBox.style.color = "gray";
+                    resultBox.innerText = "<NO BACKUPS>";
+                    return;
+                }
+
+                renderSuccess(resultBox, text);
+            }
+
+
+            // FULL DEPTH CHART
+
+            async function loadFull() {
+                const res = await fetch("/api/depth-chart/full");
+                const data = await res.json();
+
+                const tbody = document.querySelector("#fullTable tbody");
+                tbody.innerHTML = "";
+
+                Object.keys(data.positions).forEach(position => {
+                    const tr = document.createElement("tr");
+
+                    const players = data.positions[position]
+                        .map(p => `(#${p.number}, ${p.name})`)
+                        .join(", ");
+
+                    tr.innerHTML = `
+                        <td><strong>${position}</strong></td>
+                        <td>${players}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+        </script>
+
+    </body>
+</html>
